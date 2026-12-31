@@ -1,0 +1,8 @@
+st/
+*.mp4
+*.wav
+*.mp3
+sheet.jpg
+plan.json
+!examples/plan.json
+__pycache__/

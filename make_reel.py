@@ -1,0 +1,110 @@
+"""Ailway reel maker: plan.json -> ElevenLabs voice -> animation -> music -> finished MP4."""
+import base64,json,os,subprocess,sys,urllib.request,urllib.error
+import numpy as np
+from scipy.io import wavfile
+from scipy.signal import butter,sosfilt,fftconvolve
+HERE=os.path.dirname(os.path.abspath(__file__));R=48000;LEAD=.35
+VOICE=os.environ.get('VOICE_ID') or 'YWaBwjubozVSPD1RgnRa'
+END='ऐसे AI workflows, हम बनाते हैं। आइलवे Solutions.'
+TYPES={'document','chat','pile','flow','calendar','draft','checklist'}
+def short(v,n=30):
+    v=' '.join(str(v).split())
+    return v if len(v)<=n else v[:n+1].rsplit(' ',1)[0]
+def check(p):
+    sc=[s for s in p.get('scenes',[]) if isinstance(s,dict) and s.get('type') in TYPES and str(s.get('say','')).strip()]
+    if not 3<=len(sc)<=8:sys.exit(f'The plan needs 3 to 8 usable scenes, it has {len(sc)}')
+    n=sum(len(s['say']) for s in sc)
+    if n>700:sys.exit(f'The spoken text is too long ({n} characters, limit 700)')
+    sc=[{k:([short(i) for i in v][:10] if isinstance(v,list) else str(v)[:220]) for k,v in s.items()} for s in sc]
+    return sc+[{'type':'logo','say':END}]
+def speak(text):
+    key=os.environ.get('ELEVENLABS_API_KEY','').strip()
+    if not key:return None
+    for m in (os.environ.get('VOICE_MODEL') or 'eleven_v4','eleven_v3','eleven_multilingual_v2'):
+        q=urllib.request.Request(f'https://api.elevenlabs.io/v1/text-to-speech/{VOICE}/with-timestamps?output_format=mp3_44100_128',json.dumps({'text':text,'model_id':m}).encode(),{'xi-api-key':key,'Content-Type':'application/json'})
+        try:
+            d=json.load(urllib.request.urlopen(q,timeout=180));print('voice made with',m);return base64.b64decode(d['audio_base64']),d['alignment']
+        except urllib.error.HTTPError as e:
+            print(m,'gave',e.code,e.read()[:200].decode('utf8','replace'))
+            if e.code in(401,403):break
+    sys.exit('ElevenLabs did not return a voice. The video was not made.')
+def times(sc,al):
+    pos=0;t=[]
+    for s in sc:
+        a=pos;b=pos+len(s['say']);pos=b+2
+        if al:
+            st,en=al['character_start_times_seconds'],al['character_end_times_seconds'];i=min(a,len(st)-1);j=min(b-1,len(en)-1);t.append((st[i]+LEAD,en[j]+LEAD))
+            if s['type']=='logo':k=min(a+s['say'].index('आइलवे'),len(st)-1);s['name']=round(st[k]-st[i]+.1,2)
+        else:
+            x=(t[-1][1]+.3) if t else LEAD;t.append((x,x+max(1.5,len(s['say'])/13)))
+            if s['type']=='logo':s['name']=2.9
+    for i,s in enumerate(sc):s['start']=0 if i==0 else round((t[i-1][1]+t[i][0])/2,3)
+    for i,s in enumerate(sc):s['end']=sc[i+1]['start'] if i+1<len(sc) else round(t[i][1]+2.6,3)
+    return sc[-1]['end']
+def sound(sc,D,voice,out):
+    n=int(R*D);rng=np.random.default_rng(5);M=np.zeros((n,2));F=np.zeros((n,2))
+    def put(b,s,t,g=1,p=0):
+        i=int(t*R)
+        if 0<=i<n:s=s[:n-i];b[i:i+len(s),0]+=s*g*np.cos((p+1)*np.pi/4)*1.4;b[i:i+len(s),1]+=s*g*np.sin((p+1)*np.pi/4)*1.4
+    f=lambda m:440*2**((m-69)/12);tt=lambda d:np.arange(int(d*R))/R;noise=lambda d:rng.standard_normal(int(d*R))
+    flt=lambda s,fc,k='low':sosfilt(butter(2,fc,k,fs=R,output='sos'),s)
+    def pluck(m,d=.5):t=tt(d);return(np.sin(2*np.pi*f(m)*t)+.35*np.sin(4*np.pi*f(m)*t)*np.exp(-t*9)+.12*np.sin(6*np.pi*f(m)*t)*np.exp(-t*16))*np.exp(-t*7)*np.minimum(1,t*400)
+    def pad(ms,d,fc):t=tt(d);s=sum(np.sign(np.sin(2*np.pi*f(m)*q*t))*.25+np.sin(2*np.pi*f(m)*q*t)*.6 for m in ms for q in(1,1.004));return flt(s/len(ms),fc)*np.minimum(1,t/.35)*np.minimum(1,(d-t)/.4)
+    kick=lambda:np.sin(2*np.pi*(46*tt(.35)+22*(1-np.exp(-tt(.35)*30))/3))*np.exp(-tt(.35)*11)
+    def whoosh(d):t=np.linspace(0,1,int(d*R));s=noise(d);return(flt(s,900)*(1-t)+flt(s,[1500,6000],'band')*t)*np.sin(np.pi*t)**2
+    thud=lambda d=.25,fr=85:np.sin(2*np.pi*fr*tt(d)*(1-.5*tt(d)))*np.exp(-tt(d)*20)+flt(noise(d),2200)*np.exp(-tt(d)*70)*.5
+    click=lambda:(np.sin(2*np.pi*1900*tt(.06))+.5*flt(noise(.06),5000))*np.exp(-tt(.06)*110)
+    C=[(57,60,64),(53,57,60),(60,64,67),(55,59,62)];L=sc[-1];mid=sc[len(sc)//2]['start'];lt=L['start']+L['name'];i=0
+    while i*2<lt:put(M,pad(C[i%4],2.15,700 if i*2<mid else 1600),i*2,.11);i+=1
+    for i in range(int(D/.25)):
+        t=i*.25
+        if t>lt:break
+        c=C[(i//8)%4]+(C[(i//8)%4][0]+12,)
+        if t<mid:
+            if i%2==0:put(M,pluck([45,45,41,41][(i//4)%4],.6),t,.16)
+        else:
+            put(M,pluck(c[[0,1,2,3,2,1,2,3][i%8]]+12),t,.13,[-.5,.5][i%2])
+            if i%2==0:put(M,kick(),t,.42)
+            else:put(M,flt(noise(.05),7000,'high')*np.exp(-tt(.05)*80),t,.05,.3)
+    put(M,pad((60,64,67,72),D-lt+.1,2100),lt,.12);[put(M,pluck(m,3),lt,g) for m,g in((36,.4),(48,.22),(60,.12))];put(F,thud(.6,52),lt,.8)
+    for i,s in enumerate(sc):
+        a,e=s['start'],s['end'];d=e-a;k=s['type']
+        if i:put(F,whoosh(.45),a-.25,.32)
+        if k=='document':put(F,thud(.3,110),a+.05,.5);put(F,thud(.25,150),a+d*.55+.1,.7)
+        if k=='chat':[put(F,click(),a+.35+j*.13,.12) for j in range(int(max(0,d*.38-.3)/.13))];put(F,pluck(84,.4),a+d*.38,.22);put(F,pluck(88,.4),a+d*.38+.1,.2)
+        if k=='pile':m=len(s.get('items',[])) or 1;g=min(.28,(d-.8)/m);[put(F,thud(.28,70+(j*37%50)),a+.38+j*g,.5+.03*j,[-.5,.5,0][j%3]) for j in range(m)]
+        if k=='flow':m=min(4,len(s.get('items',[]))) or 1;st=d*.72/m;[put(F,pluck(76+j*3,.6),a+.05+j*st+st*.45,.24) for j in range(m)]
+        if k=='calendar':put(F,click(),a+d*.42,.5);put(F,pluck(84,.6),a+d*.42+.35,.24)
+        if k=='draft':[put(F,click(),a+.25+j*.075,.09) for j in range(int(max(0,d*.62-.25)/.075))];put(F,thud(.2,160),a+d*.8+.05,.6);put(F,click(),a+d*.8+.05,.7)
+        if k=='checklist':m=min(5,len(s.get('items',[]))) or 1;[put(F,pluck(79+j*2,.4),a+.5+(d-.9)*(j+.2)/m,.22) for j in range(m)]
+        if k=='logo':[put(F,pluck(m,.5),a+.7+j*.11,.2) for j,m in enumerate((72,76,79,84,88))]
+    ir=noise(1.3)*np.exp(-tt(1.3)*5);ir/=np.sqrt((ir**2).sum());wet=lambda b,g:b+g*np.stack([fftconvolve(b[:,c],ir)[:n] for c in(0,1)],1);M=wet(M,.25);F=wet(F,.12);mix=0
+    if voice:
+        a=np.frombuffer(subprocess.run(['ffmpeg','-v','error','-i',voice,'-ac','1','-ar',str(R),'-af','highpass=f=70,acompressor=threshold=-20dB:ratio=3:attack=8:release=120','-f','f32le','-'],capture_output=True,check=True).stdout,np.float32)
+        V=np.zeros(n);i=int(LEAD*R);a=a[:n-i];V[i:i+len(a)]=a;V*=.21/np.sqrt((V[np.abs(V)>.01]**2).mean());e=np.convolve(np.abs(V[::480])>.02,np.ones(24)/24,'same');k=1-.62*np.clip(np.interp(np.arange(n),np.arange(len(e))*480,e)*1.6,0,1);M*=k[:,None];F*=(.55+.45*k)[:,None];mix=V[:,None]
+    mix=mix+(M+F)*.8;mix*=np.minimum(1,(D-np.arange(n)/R)/1.2)[:,None];mix=np.tanh(mix*1.1);wavfile.write(out,R,(mix/np.abs(mix).max()*.9*32767).astype(np.int16))
+def film(sc,D,out,stills=None):
+    from playwright.sync_api import sync_playwright
+    with sync_playwright() as p:
+        b=p.chromium.launch();q=b.new_page();err=[];q.on('pageerror',lambda e:err.append(str(e)));q.goto('file://'+HERE+'/film.html');q.wait_for_function('window.READY===true',timeout=30000);q.evaluate('p=>window.load(p)',{'scenes':sc,'dur':D})
+        g=lambda f:base64.b64decode(q.evaluate('f=>window.frame(f)',f).split(',')[1])
+        if stills:
+            for i,t in enumerate(stills):open(f'{out}/{i:02d}.jpg','wb').write(g(round(t*30)))
+        else:
+            ff=subprocess.Popen(['ffmpeg','-v','error','-y','-f','image2pipe','-c:v','mjpeg','-framerate','30','-i','-','-c:v','libx264','-crf','18','-preset','veryfast','-vf','scale=out_range=tv,format=yuv420p',out],stdin=subprocess.PIPE)
+            for f in range(int(D*30)):ff.stdin.write(g(f))
+            ff.stdin.close()
+            if ff.wait():sys.exit('Drawing the video failed')
+        if err:sys.exit('Animation error: '+err[0])
+def main():
+    plan=json.load(open(sys.argv[1],encoding='utf8'));out=sys.argv[2];sc=check(plan);v=speak('\n\n'.join(s['say'] for s in sc))
+    if not v and '--no-voice' not in sys.argv:sys.exit('ELEVENLABS_API_KEY is missing, so there is no voice. The video was not made.')
+    if v:open('voice.mp3','wb').write(v[0])
+    D=times(sc,v and v[1])
+    if '--stills' in sys.argv:
+        os.makedirs('st',exist_ok=True);film(sc,D,'st',[s['start']+(s['end']-s['start'])*k for s in sc for k in(.35,.88)]);print(D);return
+    film(sc,D,'pic.mp4');sound(sc,D,'voice.mp3' if v else None,'mix.wav')
+    subprocess.run(['ffmpeg','-v','error','-y','-i','pic.mp4','-i','mix.wav','-map','0:v','-map','1:a','-c:v','copy','-af','loudnorm=I=-14:TP=-1.5:LRA=11','-ar','48000','-c:a','aac','-b:a','192k','-movflags','+faststart',out],check=True)
+    d=float(subprocess.run(['ffprobe','-v','error','-show_entries','format=duration','-of','csv=p=0',out],capture_output=True,text=True,check=True).stdout);print('finished',out,round(d,1),'seconds')
+    if not 8<d<90:sys.exit('The video length is wrong')
+main()

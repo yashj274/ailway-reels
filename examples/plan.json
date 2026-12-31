@@ -1,0 +1,6 @@
+{"topic":"Late-night enquiry","scenes":[
+{"type":"chat","say":"रात के ग्यारह बजे। Customer का message आया।","headline":"11 pm. New message.","sender":"Customer","text":"Do you have 200 boxes? Need them by Friday."},
+{"type":"pile","say":"पर दिन भर का काम, अभी भी बाकी है।","headline":"The day's work is still waiting","items":["Invoices","Stock count","Call back","Payments","Delivery list","New orders","Follow-ups"]},
+{"type":"flow","say":"अब सोचो। AI message पढ़े, stock देखे, और price निकाले।","headline":"Now imagine this","items":["Reads the message","Checks the stock","Works out the price"]},
+{"type":"draft","say":"Reply तैयार। आप बस देखो, और send दबाओ।","headline":"You check. You send.","title":"Draft reply","text":"Yes, we have 200 boxes. We can deliver by Friday. Shall I confirm your order?","button":"Send"},
+{"type":"checklist","say":"सुबह तक, सब लिखा हुआ, sheet में।","headline":"All recorded by morning","items":["Order saved","Team told","Follow-up date set"]}]}
