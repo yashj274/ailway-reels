@@ -1,6 +1,9 @@
 name: Make reel
-run-name: Make reel ${{ inputs.id }}
+run-name: Make reel ${{ inputs.id || 'test' }}
 on:
+  push:
+    branches: [main]
+    paths: [examples/test.json]
   workflow_dispatch:
     inputs:
       id: {description: Short name for the video file, required: true, type: string}
@@ -23,12 +26,12 @@ jobs:
           python -m playwright install --with-deps chromium
       - name: Make the video
         env:
-          ID: ${{ inputs.id }}
+          ID: ${{ inputs.id || format('test-{0}', github.run_number) }}
           PLAN: ${{ inputs.plan }}
           ELEVENLABS_API_KEY: ${{ secrets.ELEVENLABS_API_KEY }}
         run: |
           [[ "$ID" =~ ^[a-z0-9-]{4,40}$ ]] || { echo "Bad id"; exit 1; }
-          printf '%s' "$PLAN" > plan.json
+          if [ -n "$PLAN" ]; then printf '%s' "$PLAN" > plan.json; else cp examples/test.json plan.json; fi
           mkdir site
           python make_reel.py plan.json "site/$ID.mp4"
           # keep the last 6 videos, in case one is approved a day later
