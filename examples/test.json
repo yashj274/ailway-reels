@@ -1,1 +1,64 @@
-{"scenes": [{"type": "chat", "say": "Customer ने माँगा, और stock में माल ही नहीं।", "headline": "Asked for. Not in stock.", "sender": "Customer", "text": "9W LED bulb के 20 box आज मिलेंगे?"}, {"type": "calendar", "say": "Stock सोमवार से कम था, किसी ने देखा नहीं।", "headline": "Low since Monday", "from": "MON 28", "to": "THU 31"}, {"type": "flow", "say": "हर sale पर stock update, कम होते ही draft order तैयार।", "headline": "Low stock gets flagged", "items": ["Sale recorded", "Stock updated", "Low level spotted", "Purchase order drafted"]}, {"type": "draft", "say": "आप बस check करके approve कीजिए।", "headline": "You approve the order", "title": "Purchase order", "text": "Please send 50 boxes of 9W LED bulbs. Kindly confirm the delivery date.", "button": "Approve"}, {"type": "checklist", "say": "फिर delivery date पर भी नज़र रहती है।", "headline": "Delivery stays in view", "items": ["Order sent to supplier", "Delivery date noted", "Reminder set", "Team informed"]}]}
+{
+ "ending": "follow",
+ "scenes": [
+  {
+   "type": "chat",
+   "say": "Bill हाथ से type कर रहे हो? रुको।",
+   "headline": "Still typing bills by hand?",
+   "sender": "You",
+   "text": "40 items. All by hand. Again."
+  },
+  {
+   "type": "checklist",
+   "say": "बस bill की साफ photo लो, और AI app में डालो।",
+   "headline": "Take one clear photo",
+   "items": [
+    "Open your AI app",
+    "Add the photo",
+    "Type your question"
+   ]
+  },
+  {
+   "type": "draft",
+   "say": "लिखो, इसकी list बनाओ, और total check करो।",
+   "headline": "Type this",
+   "title": "Your message",
+   "text": "Make a list of every item, quantity and price. Then check the total.",
+   "button": "Ask"
+  },
+  {
+   "type": "document",
+   "say": "Seconds में list तैयार। पर numbers एक बार खुद देख लेना।",
+   "headline": "Then check it yourself",
+   "title": "Item list",
+   "line": "12 items from your bill",
+   "value": "₹8,460",
+   "stamp": "CHECK"
+  }
+ ],
+ "openings": [
+  {
+   "type": "pile",
+   "say": "इतने सारे bills, और सब हाथ से लिखने हैं?",
+   "headline": "One photo can do this",
+   "items": [
+    "Bill 1",
+    "Bill 2",
+    "Bill 3",
+    "Bill 4",
+    "Bill 5",
+    "Bill 6",
+    "Bill 7"
+   ]
+  },
+  {
+   "type": "document",
+   "say": "इस bill की list, एक photo से बन सकती है।",
+   "headline": "Photo in. List out.",
+   "title": "Shop bill",
+   "line": "Written by hand",
+   "value": "₹8,460",
+   "stamp": "PAPER"
+  }
+ ]
+}

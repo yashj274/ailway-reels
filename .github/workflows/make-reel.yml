@@ -34,11 +34,18 @@ jobs:
           if [ -n "$PLAN" ]; then printf '%s' "$PLAN" > plan.json; else cp examples/test.json plan.json; fi
           mkdir site
           python make_reel.py plan.json "site/$ID.mp4"
+          # two more versions with a different opening, look and music, for trial reels
+          for V in 1:b 2:c; do
+            if python -c "import json,sys;sys.exit(0 if len(json.load(open('plan.json')).get('openings') or [])>=${V%%:*} else 1)"; then
+              python make_reel.py plan.json "site/$ID-${V##*:}.mp4" --version=${V%%:*} || { echo "Version ${V##*:} was not made"; rm -f "site/$ID-${V##*:}.mp4"; }
+            fi
+          done
           # keep the last 6 videos, in case one is approved a day later
           BASE="https://${GITHUB_REPOSITORY_OWNER}.github.io/${GITHUB_REPOSITORY#*/}"
           echo "$ID" > site/list.txt
           for OLD in $(curl -fsS "$BASE/list.txt" 2>/dev/null | grep -E '^[a-z0-9-]{4,40}$' | grep -vx "$ID" | head -6); do
             curl -fsS -o "site/$OLD.mp4" "$BASE/$OLD.mp4" && echo "$OLD" >> site/list.txt || rm -f "site/$OLD.mp4"
+            for X in b c; do curl -fsS -o "site/$OLD-$X.mp4" "$BASE/$OLD-$X.mp4" 2>/dev/null || rm -f "site/$OLD-$X.mp4"; done
           done
           echo '<!doctype html><title>Ailway reels</title>' > site/index.html
       - uses: actions/upload-pages-artifact@v3
