@@ -6,3 +6,5 @@ sheet.jpg
 plan.json
 !examples/plan.json
 __pycache__/
+human.json
+segs.txt

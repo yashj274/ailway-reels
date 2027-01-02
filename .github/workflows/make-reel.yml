@@ -13,7 +13,7 @@ concurrency: {group: reel, cancel-in-progress: false}
 jobs:
   make:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 50
     environment: {name: github-pages}
     steps:
       - uses: actions/checkout@v4

@@ -104,15 +104,67 @@ def film(sc,D,out,stills=None,look=0):
             ff.stdin.close()
             if ff.wait():sys.exit('Drawing the video failed')
         if err:sys.exit('Animation error: '+err[0])
+SHOTS={'hook','text','close','customer','phone','relief','talk'};UI={'away','quick','chat'}
+def human(plan,out):
+    """Story Reel with 3D people. Models: Microsoft Rocketbox (MIT), see human/ROCKETBOX-LICENSE.md."""
+    sc=[s for s in plan.get('scenes',[]) if isinstance(s,dict) and s.get('shot') in SHOTS and str(s.get('say','')).strip()]
+    if not 4<=len(sc)<=9:sys.exit(f'A human story needs 4 to 9 scenes, it has {len(sc)}')
+    if sum(len(s['say']) for s in sc)>700:sys.exit('The spoken text is too long')
+    for i,s in enumerate(sc):
+        s['type']='human'
+        if s['shot'] in('phone','relief') and s.get('ui') not in UI:s['ui']='chat'
+        for k in('items','bubbles'):
+            if k in s:s[k]=[short(x,44) for x in s[k]][:6]
+    if 'आइलवे' not in sc[-1]['say']:sys.exit('The last scene must say the company name')
+    sc[-1]['type']='logo'
+    v=speak('\n\n'.join(s['say'] for s in sc))
+    if not v and '--no-voice' not in sys.argv:sys.exit('There is no voice. The video was not made.')
+    if v:open('voice.mp3','wb').write(v[0])
+    D=times(sc,v and v[1]);lip=[]
+    if v:a=v[1];lip=[[x+LEAD,y+LEAD,c] for c,x,y in zip(a['characters'],a['character_start_times_seconds'],a['character_end_times_seconds'])]
+    else:
+        for s in sc:
+            q=(s['end']-s['start']-.7-(2.6 if s['type']=='logo' else 0))/len(s['say']);lip+=[[s['start']+.3+i*q,s['start']+.3+(i+1)*q,c] for i,c in enumerate(s['say'])]
+    data={'scenes':sc,'dur':D,'lip':lip};json.dump(data,open('human.json','w'),ensure_ascii=False)
+    if '--stills' in sys.argv:
+        os.makedirs('st',exist_ok=True);T=[round((s['start']+(s['end']-s['start'])*k)*30) for s in sc for k in(.3,.85)];draw((data,T,'st'));print(D);return
+    import multiprocessing as mp
+    n=int(D*30);w=max(1,(os.cpu_count() or 2)//2);cut=[n*i//w for i in range(w+1)]
+    with mp.get_context('spawn').Pool(w) as p:p.map(draw,[(data,range(cut[i],cut[i+1]),f'seg{i}.mp4') for i in range(w)])
+    open('segs.txt','w').write(''.join(f"file 'seg{i}.mp4'\n" for i in range(w)))
+    subprocess.run(['ffmpeg','-v','error','-y','-f','concat','-i','segs.txt','-c','copy','pic.mp4'],check=True)
+    sound(sc,D,'voice.mp3' if v else None,'mix.wav',2);join(out)
+def draw(job):
+    """Draw some frames of a human story in a browser."""
+    import functools,http.server,threading
+    from playwright.sync_api import sync_playwright
+    data,frames,out=job;h=http.server.ThreadingHTTPServer(('127.0.0.1',0),functools.partial(type('Q',(http.server.SimpleHTTPRequestHandler,),{'log_message':lambda *a:None}),directory=HERE));threading.Thread(target=h.serve_forever,daemon=True).start()
+    with sync_playwright() as p:
+        b=p.chromium.launch(executable_path=os.environ.get('CHROME') or None,args=['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']);q=b.new_page();err=[];q.on('pageerror',lambda e:err.append(str(e)))
+        q.goto(f'http://127.0.0.1:{h.server_port}/human/index.html');q.wait_for_function('window.READY||window.FAILED',timeout=180000)
+        if q.evaluate('window.FAILED'):sys.exit(q.evaluate('window.FAILED'))
+        q.evaluate('p=>window.load(p)',data);g=lambda f:base64.b64decode(q.evaluate('f=>window.frame(f)',f).split(',')[1])
+        if out=='st':
+            for i,f in enumerate(frames):open(f'st/{i:02d}.jpg','wb').write(g(f))
+        else:
+            ff=subprocess.Popen(['ffmpeg','-v','error','-y','-f','image2pipe','-c:v','mjpeg','-framerate','30','-i','-','-c:v','libx264','-crf','19','-preset','veryfast','-vf','scale=out_range=tv,format=yuv420p',out],stdin=subprocess.PIPE)
+            for f in frames:ff.stdin.write(g(f))
+            ff.stdin.close()
+            if ff.wait():sys.exit('Drawing the video failed')
+        if err:sys.exit('Animation error: '+err[0])
+def join(out):
+    subprocess.run(['ffmpeg','-v','error','-y','-i','pic.mp4','-i','mix.wav','-map','0:v','-map','1:a','-c:v','copy','-af','loudnorm=I=-14:TP=-1.5:LRA=11','-ar','48000','-c:a','aac','-b:a','192k','-movflags','+faststart',out],check=True)
+    d=float(subprocess.run(['ffprobe','-v','error','-show_entries','format=duration','-of','csv=p=0',out],capture_output=True,text=True,check=True).stdout);print('finished',out,round(d,1),'seconds')
+    if not 8<d<90:sys.exit('The video length is wrong')
 def main():
-    plan=json.load(open(sys.argv[1],encoding='utf8'));out=sys.argv[2];look=int(next((a.split('=')[1] for a in sys.argv if a.startswith('--version=')),0));sc=check(version(plan,look));v=speak('\n\n'.join(s['say'] for s in sc))
+    plan=json.load(open(sys.argv[1],encoding='utf8'));out=sys.argv[2]
+    if plan.get('style')=='human':return human(plan,out)
+    look=int(next((a.split('=')[1] for a in sys.argv if a.startswith('--version=')),0));sc=check(version(plan,look));v=speak('\n\n'.join(s['say'] for s in sc))
     if not v and '--no-voice' not in sys.argv:sys.exit('ELEVENLABS_API_KEY is missing, so there is no voice. The video was not made.')
     if v:open('voice.mp3','wb').write(v[0])
     D=times(sc,v and v[1])
     if '--stills' in sys.argv:
         os.makedirs('st',exist_ok=True);film(sc,D,'st',[s['start']+(s['end']-s['start'])*k for s in sc for k in(.35,.88)],look);print(D);return
     film(sc,D,'pic.mp4',look=look);sound(sc,D,'voice.mp3' if v else None,'mix.wav',look)
-    subprocess.run(['ffmpeg','-v','error','-y','-i','pic.mp4','-i','mix.wav','-map','0:v','-map','1:a','-c:v','copy','-af','loudnorm=I=-14:TP=-1.5:LRA=11','-ar','48000','-c:a','aac','-b:a','192k','-movflags','+faststart',out],check=True)
-    d=float(subprocess.run(['ffprobe','-v','error','-show_entries','format=duration','-of','csv=p=0',out],capture_output=True,text=True,check=True).stdout);print('finished',out,round(d,1),'seconds')
-    if not 8<d<90:sys.exit('The video length is wrong')
-main()
+    join(out)
+if __name__=='__main__':main()

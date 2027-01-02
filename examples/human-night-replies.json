@@ -1,0 +1,84 @@
+{
+ "style": "human",
+ "topic": "Free WhatsApp Business setup for shops that answer messages at night",
+ "scenes": [
+  {
+   "shot": "hook",
+   "night": true,
+   "say": "रात के ग्यारह बजे भी, customer को reply कर रहे हो?",
+   "top": "RAAT KE 11 BAJE",
+   "big": "ABHI BHI REPLY?",
+   "tone": "yellow"
+  },
+  {
+   "shot": "text",
+   "night": true,
+   "say": "Price क्या है? Delivery होगी? रोज़ वही सवाल।",
+   "top": "HAR ROZ",
+   "big": "WAHI SAWAAL",
+   "tone": "red",
+   "bubbles": [
+    "Price kya hai?",
+    "Delivery hogi?",
+    "Shop khuli hai?",
+    "Bhaiya reply?"
+   ]
+  },
+  {
+   "shot": "customer",
+   "say": "और reply late हुआ, तो customer कहीं और जा सकता है।",
+   "top": "REPLY LATE?",
+   "big": "CUSTOMER GAYA?",
+   "tone": "red",
+   "bubbles": [
+    "Hello? Price?",
+    "Chalo, doosri shop"
+   ]
+  },
+  {
+   "shot": "phone",
+   "ui": "away",
+   "say": "WhatsApp Business में, Tools खोलो। Away message on करो। Shop बंद, तब भी reply जाएगा।",
+   "top": "STEP 1  (FREE)",
+   "big": "AWAY MESSAGE ON",
+   "tone": "green"
+  },
+  {
+   "shot": "phone",
+   "ui": "quick",
+   "say": "फिर Quick replies में, price और delivery के जवाब save करो। Chat में slash दबाओ, जवाब तैयार।",
+   "top": "STEP 2  (FREE)",
+   "big": "/ DABAO, BHEJO",
+   "tone": "green",
+   "items": [
+    "/price|Price list yeh rahi",
+    "/delivery|Kal tak pahunch jayega",
+    "/time|Subah 10 se raat 9",
+    "/pay|UPI aur cash dono"
+   ]
+  },
+  {
+   "shot": "relief",
+   "ui": "chat",
+   "say": "और हर सवाल का अलग जवाब चाहिए? वो AI दे सकता है। हम बनाते हैं।",
+   "top": "HAR SAWAAL KA JAWAAB",
+   "big": "AI DEGA",
+   "tone": "blue",
+   "items": [
+    "Blue shirt hai?",
+    "Haan, M aur L mein.",
+    "L chahiye",
+    "Address bhej dijiye.",
+    "Bhej diya",
+    "Order note ho gaya!"
+   ]
+  },
+  {
+   "shot": "talk",
+   "say": "ये video उस दुकानदार को भेजो, जो रात को भी online है। Follow करो, आइलवे Solutions.",
+   "top": "US DUKAANDAAR KO",
+   "big": "ABHI BHEJO",
+   "tone": "green"
+  }
+ ]
+}
