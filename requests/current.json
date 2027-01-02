@@ -1,14 +1,15 @@
 {
- "id": "reel-20270102-safar",
- "style": "safar",
- "topic": "Raat ka message, subah ka order",
+ "id": "reel-20270102-kaam",
+ "style": "kaam",
+ "topic": "Yeh kabhi nahi sota: what AI can do for you",
  "says": [
-  "रात के ग्यारह बजे, एक message आया।",
-  "दुकान बंद है, और आप सो रहे हो।",
-  "पर आपका AI जाग रहा है।",
-  "उसने सवाल पढ़ा। Price, stock, delivery, सब देख लिया।",
-  "और customer को तुरंत जवाब दे दिया।",
-  "सुबह उठे, तो order ready!",
-  "ऐसा AI चाहिए? Message करो, आइलवे Solutions."
+  "याद है? वो, जो कभी सोता नहीं।",
+  "वो AI है। और वो, आपके लिए काम कर सकता है।",
+  "दुकान में, customer को जवाब।",
+  "Clinic में, appointment की याद।",
+  "Office में, bills का हिसाब।",
+  "और घर पर, पढ़ाई के notes।",
+  "काम आपका, AI हमारा। आइलवे Solutions.",
+  "Comment करो, आपका कौनसा काम AI करे?"
  ]
 }

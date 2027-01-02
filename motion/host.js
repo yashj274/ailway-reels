@@ -22,11 +22,11 @@ const base={W:SW,H:SH,clamp01:c01,seg:(t,a,b)=>c01((t-a)/(b-a)),lerp:(a,b,k)=>a+
  el(t,{class:k,style,text,attrs={}}={},ch=[]){const e=document.createElement(t);if(k)e.className=k;if(style)e.style.cssText=style;if(text!=null)e.textContent=text;for(const a in attrs)e.setAttribute(a,attrs[a]);e.append(...ch);return e},
  h(s){const d=document.createElement('div');d.innerHTML=s;return d.firstElementChild},css(s){const e=document.createElement('style');e.textContent=s;document.head.append(e)},assets:{url:n=>n}};
 window.kit={...base,scene:(id,o)=>SC[id]=o};
-window.boot=async()=>{try{await Promise.all([600,700,800].map(w=>document.fonts.load(w+' 40px Mont','Aa₹')));const L=await(await fetch('safar.json')).json();window.LIST=L;
+window.boot=async()=>{try{await Promise.all([600,700,800].map(w=>document.fonts.load(w+' 40px Mont','Aa₹')));const L=await(await fetch(FILM+'.json')).json();window.LIST=L;
  for(const s of L){const d=document.createElement('div');d.className='sc';stage.append(d);s.el=d;await SC[s.id].init({...base,stage:d})}
  await Promise.all([...document.images].map(i=>i.decode()));window.READY=true}catch(e){window.FAILED=String(e.stack||e)}};
 window.load=p=>{let a=0;LIST.forEach((s,i)=>{s.start=p.scenes[i].start;s.end=p.scenes[i].end});return 1};
 window.frame=f=>{const t=f/30;window.NOW=t;let i=LIST.findIndex(s=>t<s.end);if(i<0)i=LIST.length-1;const s=LIST[i],v=t-s.start,e=s.enter&&i&&v<s.enter.dur?s.enter.dur:0;
  LIST.forEach((q,j)=>{const on=j===i||(e&&j===i-1);q.el.style.display=on?'block':'none';q.el.style.zIndex=j});
- if(e){const q=LIST[i-1];SC[q.id].render(q.end-q.start-.001);q.el.style.opacity=1}
- SC[s.id].render(v);s.el.style.opacity=e?base.eio(c01(v/e)):1;return 1};
+ if(e){const q=LIST[i-1];SC[q.id].render(q.end-q.start-.001);q.el.style.opacity=1;q.el.style.clipPath='none'}
+ SC[s.id].render(v);const ky=e&&s.enter.kind==='key';s.el.style.opacity=e&&!ky?base.eio(c01(v/e)):1;s.el.style.clipPath=ky?`circle(${30+1750*base.eio(c01(v/e))}px at ${s.enter.x}px ${s.enter.y}px)`:'none';return 1};

@@ -158,8 +158,8 @@ def join(out):
     d=float(subprocess.run(['ffprobe','-v','error','-show_entries','format=duration','-of','csv=p=0',out],capture_output=True,text=True,check=True).stdout);print('finished',out,round(d,1),'seconds')
     if not 8<d<90:sys.exit('The video length is wrong')
 def safar(plan,out):
-    """Message ka safar: a drawn film with one spoken line for each scene."""
-    L=json.load(open(HERE+'/motion/safar.json'));says=plan['says']
+    """A drawn film with one spoken line for each scene."""
+    film_=plan['style'];L=json.load(open(HERE+f'/motion/{film_}.json'));says=plan['says']
     if len(says)!=len(L):sys.exit(f'This film needs {len(L)} spoken lines')
     v=speak('\n\n'.join(says))
     if not v and '--no-voice' not in sys.argv:sys.exit('There is no voice. The video was not made.')
@@ -168,17 +168,17 @@ def safar(plan,out):
         a,b=pos,pos+len(s);pos=b+2
         if v:al=v[1];sp.append((al['character_start_times_seconds'][a],al['character_end_times_seconds'][b-1]))
         else:sp.append((0,len(s)/13))
-    HIT={'ask':[(.53,84),(1.58,84)],'read':[(1.05,76),(1.58,79),(2.1,84)],'reply':[(.53,79),(2.1,88)],'order':[(2.1,84),(2.25,88),(2.4,91)]}
+    HIT={'ask':[(.53,84),(1.58,84)],'read':[(1.05,76),(1.58,79),(2.1,84)],'reply':[(.53,79),(2.1,88)],'order':[(2.1,84),(2.25,88),(2.4,91)]} if film_=='safar' else {'line':[],'open':[(.1,60),(1.9,72)],'shop':[(0,72),(.5,79),(1.3,84)],'clinic':[(0,74),(1.3,81),(1.6,84),(1.95,88)],'office':[(0,76),(.9,79),(1.2,81),(1.5,84),(1.75,88)],'study':[(0,79),(1,81),(1.3,84),(1.6,88)],'all':[(.5,72),(.8,76),(1.1,79),(1.4,84)],'end':[(.6,88)]}
     sc=[];t=0
     for l,(a,b) in zip(L,sp):
-        d=max(l['dur'],b-a+.75)+(1.2 if l['id']=='end' else 0);sc.append({'id':l['id'],'type':'x','start':round(t,3),'end':round(t+d,3),'name':.2,'hits':HIT.get(l['id'],[])});t+=d
+        d=max(l['dur'],b-a+.65)+(1.2 if l['id']=='end' else 0);sc.append({'id':l['id'],'type':'x','start':round(t,3),'end':round(t+d,3),'name':.2,'hits':HIT.get(l['id'],[])});t+=d
     D=sc[-1]['end'];vf=None
     if v:
         open('voice.mp3','wb').write(v[0]);raw=np.frombuffer(subprocess.run(['ffmpeg','-v','error','-i','voice.mp3','-ac','1','-ar',str(R),'-f','f32le','-'],capture_output=True,check=True).stdout,np.float32);V=np.zeros(int(D*R))
         for i,(s,(a,b)) in enumerate(zip(sc,sp)):
             e=min(b+.18,(sp[i+1][0]-.02) if i+1<len(sp) else b+.4);x=raw[max(0,int((a-.03)*R)):int(e*R)].copy();n=min(len(x)//4,int(.02*R));x[:n]*=np.linspace(0,1,n);x[-n:]*=np.linspace(1,0,n);j=int((s['start']+.3)*R)-int(LEAD*R);x=x[max(0,-j):];j=max(0,j);V[j:j+len(x)]=x[:len(V)-j]
         wavfile.write('placed.wav',R,(V/max(.01,np.abs(V).max())*.9*32767).astype(np.int16));vf='placed.wav'
-    data={'scenes':sc,'dur':D}
+    data={'scenes':sc,'dur':D,'film':film_}
     if '--stills' in sys.argv:
         os.makedirs('st',exist_ok=True);shoot((data,[round((s['start']+(s['end']-s['start'])*k)*30) for s in sc for k in(.25,.6,.97)],'st'));print(D);return
     import multiprocessing as mp
@@ -193,7 +193,7 @@ def shoot(job):
     data,frames,out=job;h=http.server.ThreadingHTTPServer(('127.0.0.1',0),functools.partial(type('Q',(http.server.SimpleHTTPRequestHandler,),{'log_message':lambda *a:None}),directory=HERE));threading.Thread(target=h.serve_forever,daemon=True).start()
     with sync_playwright() as p:
         b=p.chromium.launch(executable_path=os.environ.get('CHROME') or None);q=b.new_page(viewport={'width':1080,'height':1920});err=[];q.on('pageerror',lambda e:err.append(str(e)))
-        q.goto(f'http://127.0.0.1:{h.server_port}/motion/index.html');q.wait_for_function('window.READY||window.FAILED',timeout=60000)
+        q.goto(f'http://127.0.0.1:{h.server_port}/motion/index.html?film='+data['film']);q.wait_for_function('window.READY||window.FAILED',timeout=60000)
         if q.evaluate('window.FAILED'):sys.exit(q.evaluate('window.FAILED'))
         q.evaluate('p=>window.load(p)',data)
         def g(f):q.evaluate('f=>window.frame(f)',f);return q.screenshot(type='jpeg',quality=93)
@@ -208,7 +208,7 @@ def shoot(job):
 def main():
     plan=json.load(open(sys.argv[1],encoding='utf8'));out=sys.argv[2]
     if plan.get('style')=='human':return human(plan,out)
-    if plan.get('style')=='safar':return safar(plan,out)
+    if plan.get('style') in('safar','kaam'):return safar(plan,out)
     look=int(next((a.split('=')[1] for a in sys.argv if a.startswith('--version=')),0));sc=check(version(plan,look));v=speak('\n\n'.join(s['say'] for s in sc))
     if not v and '--no-voice' not in sys.argv:sys.exit('ELEVENLABS_API_KEY is missing, so there is no voice. The video was not made.')
     if v:open('voice.mp3','wb').write(v[0])
