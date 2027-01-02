@@ -157,11 +157,70 @@ def join(out):
     subprocess.run(['ffmpeg','-v','error','-y','-i','pic.mp4','-i','mix.wav','-map','0:v','-map','1:a','-c:v','copy','-af','loudnorm=I=-14:TP=-1.5:LRA=11','-ar','48000','-c:a','aac','-b:a','192k','-movflags','+faststart',out],check=True)
     d=float(subprocess.run(['ffprobe','-v','error','-show_entries','format=duration','-of','csv=p=0',out],capture_output=True,text=True,check=True).stdout);print('finished',out,round(d,1),'seconds')
     if not 8<d<90:sys.exit('The video length is wrong')
+BEAT=60/124
+def upbeat(sc,D,voice,out):
+    """An original dance track, 124 BPM: a quiet start, a build, a drop on the first job, and a clean ending."""
+    n=int(R*D);rng=np.random.default_rng(8);M=np.zeros((n,2));K=np.zeros((n,2));F=np.zeros((n,2));tt=lambda d:np.arange(int(d*R))/R
+    f=lambda m:440*2**((m-69)/12);flt=lambda s,fc,k='low':sosfilt(butter(2,fc,k,fs=R,output='sos'),s);noise=lambda d:rng.standard_normal(int(d*R))
+    def put(b,s,t,g=1,p=0):
+        i=int(t*R)
+        if 0<=i<n:s=s[:n-i];b[i:i+len(s),0]+=s*g*np.cos((p+1)*np.pi/4)*1.41;b[i:i+len(s),1]+=s*g*np.sin((p+1)*np.pi/4)*1.41
+    saw=lambda fr,t:2*((fr*t)%1)-1
+    t=tt(.32);kick=np.sin(2*np.pi*(48*t+(1-np.exp(-t*38))*4.2))*np.exp(-t*9)+.25*flt(noise(.32),4000)*np.exp(-t*220)
+    t=tt(.22);clap=flt(noise(.22),[900,7000],'band')*(np.exp(-t*26)+.6*np.exp(-np.abs(t-.012)*400)+.6*np.exp(-np.abs(t-.024)*400))
+    hat=lambda d,k:flt(noise(d),8000,'high')*np.exp(-tt(d)*k)
+    def bass(m,d):t=tt(d);return np.tanh(1.8*flt(saw(f(m),t)+.6*np.sin(2*np.pi*f(m)*t),520))*np.minimum(1,t*300)*np.exp(-t*4)*np.minimum(1,(d-t)*60)
+    def stab(ms,d,fc):t=tt(d);x=sum(saw(f(m)*q,t+.013*j) for j,m in enumerate(ms) for q in(.995,1,1.006));return flt(x/len(ms),fc)*np.minimum(1,t*400)*np.exp(-t*9)
+    def pad(ms,d,fc):t=tt(d);x=sum(saw(f(m)*q,t+.021*j) for j,m in enumerate(ms) for q in(.996,1.004));return flt(x/len(ms),fc)*np.minimum(1,t/.3)*np.minimum(1,(d-t)/.25)
+    def pluck(m,d=.3):t=tt(d);return(np.sin(2*np.pi*f(m)*t)+.5*np.sin(4*np.pi*f(m)*t)*np.exp(-t*14)+.2*saw(f(m),t)*np.exp(-t*30))*np.exp(-t*11)*np.minimum(1,t*500)
+    whoosh=lambda d:(lambda u:flt(noise(d),[700,6000],'band')*np.sin(np.pi*u)**2)(np.linspace(0,1,int(d*R)))
+    C=[(65,69,72,76),(65,69,70,74),(64,67,72,76),(62,67,71,74)];C=[(62,65,69,72),(62,65,70,74),(60,65,69,72),(60,64,67,74)];B=[38,34,41,36]
+    at={s['id']:s for s in sc};drop=next((s['start'] for s in sc if s['id']=='shop'),sc[0]['start']);last=sc[-1]['start'];brk=at['all']['start'] if 'all' in at else last;end=D-1.9;b0=-int(drop/BEAT+1e-6)
+    for i in range(b0,int((D-drop)/BEAT)+1):
+        x=drop+i*BEAT;c=(i//4)%4;q=i%4
+        if x<-.01 or x>end+.02:continue
+        full=x>=drop-.01 and not(brk-.01<=x<brk+BEAT*2-.01);build=x>=drop-8*BEAT-.01
+        if full or(build and i<-2) or i%4==0 and x<drop-.01:put(K,kick,x,.95 if full else .55)
+        if full:
+            if q in(1,3):put(M,clap,x,.5)
+            put(M,hat(.16,22),x+BEAT/2,.3,.2)
+            for k in range(4):put(M,hat(.05,90),x+k*BEAT/4,.13 if k%2 else .09,-.3)
+            for k,(o,g) in enumerate([(0,0),(.5,1),(.75,.7)]):
+                if g:put(M,bass(B[c]+(12 if k==2 and q==3 else 0),BEAT*(.42 if k==1 else .24)),x+o*BEAT,.5*g)
+            for o,g in {0:[(0,1),(.75,.8)],1:[(.5,1)],2:[(.25,.8),(1-.25,.9)],3:[(.5,1)]}[q]:put(M,stab(C[c],.34,2600 if x<last else 3400),x+o*BEAT,.3*g)
+        elif build or x>=drop:
+            put(M,hat(.05,70),x+BEAT/2,.14)
+            if q in(1,3):put(M,clap,x,.22)
+        ar=C[c]
+        for k in range(4):put(M,pluck(ar[(i*4+k)%4]+12+(12 if (i+k)%5==0 else 0)),x+k*BEAT/4,(.15 if full else .1 if build else .06)*(1 if k%2==0 else .7),.5 if k%2 else -.5)
+        if q==0:put(M,pad(C[c],BEAT*4+.1,1500 if full else 700+900*max(0,1+(x-drop)/(8*BEAT)) if x<drop else 1800),x,.2 if full else .26)
+    for j in range(8):put(M,clap,drop-2*BEAT+j*BEAT/4,.1+.045*j)
+    u=np.linspace(0,1,int(4*BEAT*R));put(F,flt(noise(4*BEAT),[500,9000],'band')[:len(u)]*u**2.4,drop-4*BEAT,.5);cr=flt(noise(1.6),5000,'high')*np.exp(-tt(1.6)*3.2)
+    for x,g in[(drop,.34),(brk+2*BEAT,.26),(last,.3),(end,.3)]:put(F,cr,x,g)
+    put(K,kick,end,1);put(M,pad((53,60,65,69,72),1.9,2600)*np.exp(-tt(1.9)*1.6)[:int(1.9*R)],end,.55);put(M,bass(29,.9),end,.6)
+    for i,s in enumerate(sc):
+        if i:put(F,whoosh(.4),s['start']-.22,.26)
+        for h,m in s.get('hits',[]):put(F,pluck(m,.5),s['start']+h,.3)
+    k=np.ones(n);p=1-.55*np.exp(-tt(.3)*13)
+    for i in range(int((end-drop)/BEAT)+1):
+        x=drop+i*BEAT
+        if brk-.01<=x<brk+2*BEAT-.01:continue
+        j=int(x*R);k[j:j+len(p)]=np.minimum(k[j:j+len(p)],p[:max(0,n-j)])
+    M*=k[:,None];ir=noise(.9)*np.exp(-tt(.9)*7);ir/=np.sqrt((ir**2).sum());M=M+.13*np.stack([fftconvolve(M[:,c],ir)[:n] for c in(0,1)],1);mix=0;G=M+K*.9+F
+    if voice:
+        a=np.frombuffer(subprocess.run(['ffmpeg','-v','error','-i',voice,'-ac','1','-ar',str(R),'-af','highpass=f=80,acompressor=threshold=-20dB:ratio=3:attack=8:release=120','-f','f32le','-'],capture_output=True,check=True).stdout,np.float32)
+        V=np.zeros(n);i=int(LEAD*R);a=a[:n-i];V[i:i+len(a)]=a;V*=.24/np.sqrt((V[np.abs(V)>.01]**2).mean());e=np.convolve(np.abs(V[::480])>.02,np.ones(20)/20,'same');d=1-.5*np.clip(np.interp(np.arange(n),np.arange(len(e))*480,e)*1.6,0,1);M2=M*d[:,None];G=M2+K*.9*(.35+.65*d)[:,None]+F*d[:,None];mix=V[:,None]
+    G*=.62;mix=mix+G;mix*=np.minimum(1,(D-np.arange(n)/R)/.5)[:,None];mix=np.tanh(mix*1.15);wavfile.write(out,R,(mix/np.abs(mix).max()*.9*32767).astype(np.int16))
 def safar(plan,out):
     """A drawn film with one spoken line for each scene."""
     film_=plan['style'];L=json.load(open(HERE+f'/motion/{film_}.json'));says=plan['says']
     if len(says)!=len(L):sys.exit(f'This film needs {len(L)} spoken lines')
-    v=speak('\n\n'.join(says))
+    kept=HERE+f"/requests/voice-{plan.get('id')}.json"
+    if os.path.exists(kept):
+        k=json.load(open(kept));v=(base64.b64decode(k['audio']),k['alignment']) if k['says']==says else None
+    else:v=None
+    v=v or speak('\n\n'.join(says))
+    if v:json.dump({'says':says,'audio':base64.b64encode(v[0]).decode(),'alignment':v[1]},open('voice.json','w'),ensure_ascii=False)
     if not v and '--no-voice' not in sys.argv:sys.exit('There is no voice. The video was not made.')
     sp=[];pos=0
     for s in says:
@@ -169,9 +228,11 @@ def safar(plan,out):
         if v:al=v[1];sp.append((al['character_start_times_seconds'][a],al['character_end_times_seconds'][b-1]))
         else:sp.append((0,len(s)/13))
     HIT={'ask':[(.53,84),(1.58,84)],'read':[(1.05,76),(1.58,79),(2.1,84)],'reply':[(.53,79),(2.1,88)],'order':[(2.1,84),(2.25,88),(2.4,91)]} if film_=='safar' else {'line':[],'open':[(.1,60),(1.9,72)],'shop':[(0,72),(.5,79),(1.3,84)],'clinic':[(0,74),(1.3,81),(1.6,84),(1.95,88)],'office':[(0,76),(.9,79),(1.2,81),(1.5,84),(1.75,88)],'study':[(0,79),(1,81),(1.3,84),(1.6,88)],'all':[(.5,72),(.8,76),(1.1,79),(1.4,84)],'end':[(.6,88)]}
-    sc=[];t=0
+    sc=[];t=0;up=plan.get('music')=='upbeat'
     for l,(a,b) in zip(L,sp):
-        d=max(l['dur'],b-a+.65)+(1.2 if l['id']=='end' else 0);sc.append({'id':l['id'],'type':'x','start':round(t,3),'end':round(t+d,3),'name':.2,'hits':HIT.get(l['id'],[])});t+=d
+        d=max(l['dur'],b-a+(.45 if up else .65))+(1.2 if l['id']=='end' else 0)
+        if up and l['id']!='end':d=np.ceil(round(d/BEAT,3))*BEAT
+        sc.append({'id':l['id'],'type':'x','start':round(t,3),'end':round(t+d,3),'name':.2,'hits':HIT.get(l['id'],[])});t+=d
     D=sc[-1]['end'];vf=None
     if v:
         open('voice.mp3','wb').write(v[0]);raw=np.frombuffer(subprocess.run(['ffmpeg','-v','error','-i','voice.mp3','-ac','1','-ar',str(R),'-f','f32le','-'],capture_output=True,check=True).stdout,np.float32);V=np.zeros(int(D*R))
@@ -186,7 +247,7 @@ def safar(plan,out):
     with mp.get_context('spawn').Pool(w) as p:p.map(shoot,[(data,range(cut[i],cut[i+1]),f'seg{i}.mp4') for i in range(w)])
     open('segs.txt','w').write(''.join(f"file 'seg{i}.mp4'\n" for i in range(w)))
     subprocess.run(['ffmpeg','-v','error','-y','-f','concat','-i','segs.txt','-c','copy','pic.mp4'],check=True)
-    sound(sc,D,vf,'mix.wav',0);join(out)
+    (upbeat(sc,D,vf,'mix.wav') if up else sound(sc,D,vf,'mix.wav',0));join(out)
 def shoot(job):
     import functools,http.server,threading
     from playwright.sync_api import sync_playwright

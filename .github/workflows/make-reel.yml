@@ -54,7 +54,7 @@ jobs:
       - uses: actions/deploy-pages@v4
       - name: Keep a copy for checking
         run: |
-          ID=$(head -1 site/list.txt); mkdir ../copy; cp "site/$ID.mp4" ../copy/latest.mp4; cd ../copy
-          git init -q -b latest-video; git add latest.mp4
+          ID=$(head -1 site/list.txt); mkdir ../copy; cp "site/$ID.mp4" ../copy/latest.mp4; cp voice.json ../copy/ 2>/dev/null || true; cd ../copy
+          git init -q -b latest-video; git add -A
           git -c user.name=reel-maker -c user.email=reel-maker@users.noreply.github.com commit -qm "$ID"
           git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" latest-video
