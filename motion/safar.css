@@ -1,0 +1,9 @@
+#stage { --ground:#001854; --main:#2f7be0; --second:#ffffff; --accent:#7db8f2; --night:#030b26; --deep:#0b2a6b; --key:#12275c; --lamp:#ffb454; --dawn:#ffd9a8; --ok:#1fa96b; --paper:#eaf2fc; --ink:#061a4a; color:var(--second); font-family:var(--sans, system-ui, sans-serif) }
+.ground { position:absolute; inset:0; background:var(--ground) }
+.words { position:absolute; margin:0; display:flex; flex-direction:column; gap:10px } .words > * { margin:0 }
+@layer film-reset { #stage * { box-sizing:border-box } :is(p,h1,h2,h3,h4,h5,h6):is([class],[style*="position:absolute"],[style*="position: absolute"]) { margin:0 } }
+.line { font-family:var(--display, var(--sans, system-ui, sans-serif)); font-size:88px; line-height:1.08; font-weight:800; letter-spacing:-1.5px }
+.soft { color:var(--accent) }
+.sub { font-size:44px; line-height:1.3; font-weight:700 }
+.msg { position:absolute; left:0; top:0; width:max-content; padding:34px 48px 38px; border-radius:52px 52px 52px 14px; font-size:54px; line-height:1.15; font-weight:700; color:var(--second); background:linear-gradient(160deg, color-mix(in srgb, var(--main) 86%, white), color-mix(in srgb, var(--main) 90%, black)); box-shadow:inset 0 3px 0 color-mix(in srgb, white 45%, transparent), 0 0 70px color-mix(in srgb, var(--accent) 55%, transparent), 0 26px 50px color-mix(in srgb, black 45%, transparent) }
+.halo { position:absolute; left:0; top:0; width:1500px; height:1100px; background:radial-gradient(closest-side, color-mix(in srgb, var(--accent) 48%, transparent), color-mix(in srgb, var(--main) 20%, transparent) 45%, transparent) }

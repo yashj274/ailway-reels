@@ -8,3 +8,5 @@ plan.json
 __pycache__/
 human.json
 segs.txt
+placed.wav
+voice.mp3

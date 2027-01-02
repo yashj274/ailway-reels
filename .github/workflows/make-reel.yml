@@ -3,12 +3,12 @@ run-name: Make reel ${{ inputs.id || 'test' }}
 on:
   push:
     branches: [main]
-    paths: [examples/test.json]
+    paths: [requests/current.json]
   workflow_dispatch:
     inputs:
       id: {description: Short name for the video file, required: true, type: string}
       plan: {description: The video plan as JSON, required: true, type: string}
-permissions: {contents: read, pages: write, id-token: write}
+permissions: {contents: write, pages: write, id-token: write}
 concurrency: {group: reel, cancel-in-progress: false}
 jobs:
   make:
@@ -26,12 +26,13 @@ jobs:
           python -m playwright install --with-deps chromium
       - name: Make the video
         env:
-          ID: ${{ inputs.id || format('test-{0}', github.run_number) }}
+          ID: ${{ inputs.id }}
           PLAN: ${{ inputs.plan }}
           ELEVENLABS_API_KEY: ${{ secrets.ELEVENLABS_API_KEY }}
         run: |
+          [ -n "$ID" ] || ID=$(python -c "import json;print(json.load(open('requests/current.json'))['id'])")
           [[ "$ID" =~ ^[a-z0-9-]{4,40}$ ]] || { echo "Bad id"; exit 1; }
-          if [ -n "$PLAN" ]; then printf '%s' "$PLAN" > plan.json; else cp examples/test.json plan.json; fi
+          if [ -n "$PLAN" ]; then printf '%s' "$PLAN" > plan.json; else cp requests/current.json plan.json; fi
           mkdir site
           python make_reel.py plan.json "site/$ID.mp4"
           # two more versions with a different opening, look and music, for trial reels
@@ -51,3 +52,9 @@ jobs:
       - uses: actions/upload-pages-artifact@v3
         with: {path: site}
       - uses: actions/deploy-pages@v4
+      - name: Keep a copy for checking
+        run: |
+          ID=$(head -1 site/list.txt); mkdir ../copy; cp "site/$ID.mp4" ../copy/latest.mp4; cd ../copy
+          git init -q -b latest-video; git add latest.mp4
+          git -c user.name=reel-maker -c user.email=reel-maker@users.noreply.github.com commit -qm "$ID"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" latest-video
